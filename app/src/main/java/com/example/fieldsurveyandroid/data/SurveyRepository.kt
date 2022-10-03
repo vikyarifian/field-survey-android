@@ -56,16 +56,17 @@ class SurveyRepository private constructor(context: Context) {
 
     fun lookupAsset(barcode: String): AssetLookup? {
         val db = dbHelper.readableDatabase
-        val cursor = db.rawQuery("SELECT * FROM asset_lookup WHERE barcode = ?", arrayOf(barcode))
-        var asset: AssetLookup? = null
-        if (cursor.moveToFirst()) {
-            val namaAset = cursor.getString(cursor.getColumnIndexOrThrow("nama_aset"))
-            val tipeAset = cursor.getString(cursor.getColumnIndexOrThrow("tipe_aset"))
-            val deskripsi = cursor.getString(cursor.getColumnIndexOrThrow("deskripsi"))
-            asset = AssetLookup(barcode, namaAset, tipeAset, deskripsi)
+        return db.rawQuery("SELECT * FROM asset_lookup WHERE UPPER(barcode) = UPPER(?)", arrayOf(barcode)).use { cursor ->
+            var asset: AssetLookup? = null
+            if (cursor.moveToFirst()) {
+                val bcode = cursor.getString(cursor.getColumnIndexOrThrow("barcode"))
+                val namaAset = cursor.getString(cursor.getColumnIndexOrThrow("nama_aset"))
+                val tipeAset = cursor.getString(cursor.getColumnIndexOrThrow("tipe_aset"))
+                val deskripsi = cursor.getString(cursor.getColumnIndexOrThrow("deskripsi"))
+                asset = AssetLookup(bcode, namaAset, tipeAset, deskripsi)
+            }
+            asset
         }
-        cursor.close()
-        return asset
     }
 
     fun insertSyncQueue(item: SyncQueue) {
@@ -81,20 +82,20 @@ class SurveyRepository private constructor(context: Context) {
 
     fun getPendingSyncQueue(): List<SyncQueue> {
         val db = dbHelper.readableDatabase
-        val cursor = db.rawQuery(
+        return db.rawQuery(
             "SELECT * FROM sync_queue WHERE state = 'PENDING' OR (state = 'FAILED' AND retry_count < 3) ORDER BY queue_id ASC",
             null
-        )
-        val list = mutableListOf<SyncQueue>()
-        while (cursor.moveToNext()) {
-            val queueId = cursor.getString(cursor.getColumnIndexOrThrow("queue_id"))
-            val surveyDraftId = cursor.getString(cursor.getColumnIndexOrThrow("survey_draft_id"))
-            val retryCount = cursor.getInt(cursor.getColumnIndexOrThrow("retry_count"))
-            val state = cursor.getString(cursor.getColumnIndexOrThrow("state"))
-            list.add(SyncQueue(queueId, surveyDraftId, retryCount, state)) 
+        ).use { cursor ->
+            val list = mutableListOf<SyncQueue>()
+            while (cursor.moveToNext()) {
+                val queueId = cursor.getString(cursor.getColumnIndexOrThrow("queue_id"))
+                val surveyDraftId = cursor.getString(cursor.getColumnIndexOrThrow("survey_draft_id"))
+                val retryCount = cursor.getInt(cursor.getColumnIndexOrThrow("retry_count"))
+                val state = cursor.getString(cursor.getColumnIndexOrThrow("state"))
+                list.add(SyncQueue(queueId, surveyDraftId, retryCount, state))
+            }
+            list
         }
-        cursor.close()
-        return list
     }
 
     fun updateSyncQueue(item: SyncQueue) {
@@ -108,19 +109,39 @@ class SurveyRepository private constructor(context: Context) {
 
     fun getDraftById(id: String): SurveyDraft? {
         val db = dbHelper.readableDatabase
-        val cursor = db.rawQuery("SELECT * FROM survey_draft WHERE id = ?", arrayOf(id))
-        var draft: SurveyDraft? = null
-        if (cursor.moveToFirst()) {
-            val assetTag = cursor.getString(cursor.getColumnIndexOrThrow("asset_tag"))
-            val surveyType = cursor.getString(cursor.getColumnIndexOrThrow("survey_type"))
-            val answers = cursor.getString(cursor.getColumnIndexOrThrow("answers"))
-            val timestamp = cursor.getLong(cursor.getColumnIndexOrThrow("timestamp"))
-            val coordinates = cursor.getString(cursor.getColumnIndexOrThrow("coordinates"))
-            val isSyncedInt = cursor.getInt(cursor.getColumnIndexOrThrow("is_synced"))
-            draft = SurveyDraft(id, assetTag, surveyType, answers, timestamp, coordinates, isSyncedInt == 1)
+        return db.rawQuery("SELECT * FROM survey_draft WHERE id = ?", arrayOf(id)).use { cursor ->
+            var draft: SurveyDraft? = null
+            if (cursor.moveToFirst()) {
+                val assetTag = cursor.getString(cursor.getColumnIndexOrThrow("asset_tag"))
+                val surveyType = cursor.getString(cursor.getColumnIndexOrThrow("survey_type"))
+                val answers = cursor.getString(cursor.getColumnIndexOrThrow("answers"))
+                val timestamp = cursor.getLong(cursor.getColumnIndexOrThrow("timestamp"))
+                val coordinates = cursor.getString(cursor.getColumnIndexOrThrow("coordinates"))
+                val isSyncedInt = cursor.getInt(cursor.getColumnIndexOrThrow("is_synced"))
+                draft = SurveyDraft(id, assetTag, surveyType, answers, timestamp, coordinates, isSyncedInt == 1)
+            }
+            draft
         }
-        cursor.close()
-        return draft
+    }
+
+    fun getUnsyncedDraftByAssetTag(assetTag: String): SurveyDraft? {
+        val db = dbHelper.readableDatabase
+        return db.rawQuery(
+            "SELECT * FROM survey_draft WHERE asset_tag = ? AND is_synced = 0 LIMIT 1",
+            arrayOf(assetTag)
+        ).use { cursor ->
+            if (cursor.moveToFirst()) {
+                val id = cursor.getString(cursor.getColumnIndexOrThrow("id"))
+                val surveyType = cursor.getString(cursor.getColumnIndexOrThrow("survey_type"))
+                val answers = cursor.getString(cursor.getColumnIndexOrThrow("answers"))
+                val timestamp = cursor.getLong(cursor.getColumnIndexOrThrow("timestamp"))
+                val coordinates = cursor.getString(cursor.getColumnIndexOrThrow("coordinates"))
+                val isSyncedInt = cursor.getInt(cursor.getColumnIndexOrThrow("is_synced"))
+                SurveyDraft(id, assetTag, surveyType, answers, timestamp, coordinates, isSyncedInt == 1)
+            } else {
+                null
+            }
+        }
     }
 
     fun updateDraftSynced(id: String, isSynced: Boolean) {
@@ -133,20 +154,20 @@ class SurveyRepository private constructor(context: Context) {
 
     fun getAllDrafts(): List<SurveyDraft> {
         val db = dbHelper.readableDatabase
-        val cursor = db.rawQuery("SELECT * FROM survey_draft ORDER BY timestamp DESC", null)
-        val list = mutableListOf<SurveyDraft>()
-        while (cursor.moveToNext()) {
-            val id = cursor.getString(cursor.getColumnIndexOrThrow("id"))
-            val assetTag = cursor.getString(cursor.getColumnIndexOrThrow("asset_tag"))
-            val surveyType = cursor.getString(cursor.getColumnIndexOrThrow("survey_type"))
-            val answers = cursor.getString(cursor.getColumnIndexOrThrow("answers"))
-            val timestamp = cursor.getLong(cursor.getColumnIndexOrThrow("timestamp"))
-            val coordinates = cursor.getString(cursor.getColumnIndexOrThrow("coordinates"))
-            val isSyncedInt = cursor.getInt(cursor.getColumnIndexOrThrow("is_synced"))
-            list.add(SurveyDraft(id, assetTag, surveyType, answers, timestamp, coordinates, isSyncedInt == 1))
+        return db.rawQuery("SELECT * FROM survey_draft ORDER BY timestamp DESC", null).use { cursor ->
+            val list = mutableListOf<SurveyDraft>()
+            while (cursor.moveToNext()) {
+                val id = cursor.getString(cursor.getColumnIndexOrThrow("id"))
+                val assetTag = cursor.getString(cursor.getColumnIndexOrThrow("asset_tag"))
+                val surveyType = cursor.getString(cursor.getColumnIndexOrThrow("survey_type"))
+                val answers = cursor.getString(cursor.getColumnIndexOrThrow("answers"))
+                val timestamp = cursor.getLong(cursor.getColumnIndexOrThrow("timestamp"))
+                val coordinates = cursor.getString(cursor.getColumnIndexOrThrow("coordinates"))
+                val isSyncedInt = cursor.getInt(cursor.getColumnIndexOrThrow("is_synced"))
+                list.add(SurveyDraft(id, assetTag, surveyType, answers, timestamp, coordinates, isSyncedInt == 1))
+            }
+            list
         }
-        cursor.close()
-        return list
     }
 
     private class DatabaseHelper(context: Context) :
@@ -155,7 +176,7 @@ class SurveyRepository private constructor(context: Context) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL(
                 """
-                CREATE TABLE survey_draft (
+                CREATE TABLE IF NOT EXISTS survey_draft (
                     id TEXT PRIMARY KEY,
                     asset_tag TEXT,
                     survey_type TEXT,
@@ -169,7 +190,7 @@ class SurveyRepository private constructor(context: Context) {
 
             db.execSQL(
                 """
-                CREATE TABLE asset_lookup (
+                CREATE TABLE IF NOT EXISTS asset_lookup (
                     barcode TEXT PRIMARY KEY,
                     nama_aset TEXT,
                     tipe_aset TEXT,
@@ -180,7 +201,7 @@ class SurveyRepository private constructor(context: Context) {
 
             db.execSQL(
                 """
-                CREATE TABLE sync_queue (
+                CREATE TABLE IF NOT EXISTS sync_queue (
                     queue_id TEXT PRIMARY KEY,
                     survey_draft_id TEXT,
                     retry_count INTEGER,
@@ -196,9 +217,8 @@ class SurveyRepository private constructor(context: Context) {
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-            db.execSQL("DROP TABLE IF EXISTS survey_draft")
+            // Safe migration upgrade avoiding deletion of user's un-synced data
             db.execSQL("DROP TABLE IF EXISTS asset_lookup")
-            db.execSQL("DROP TABLE IF EXISTS sync_queue")
             onCreate(db)
         }
     }
