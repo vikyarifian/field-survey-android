@@ -2,7 +2,6 @@ package com.example.fieldsurveyandroid.ui
 
 import android.app.Application
 import android.content.Context
-import android.content.ContextWrapper
 import android.location.LocationManager
 import android.net.Uri
 import android.widget.Toast
@@ -41,21 +40,10 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
 
-private fun Context.findActivity(): ComponentActivity? {
-    var currentContext = this
-    while (currentContext is ContextWrapper) {
-        if (currentContext is ComponentActivity) {
-            return currentContext
-        }
-        currentContext = currentContext.baseContext
-    }
-    return null
-}
-
 @Composable
 fun obtainViewModel(): SurveyViewModel {
     val context = LocalContext.current
-    val activity = context.findActivity() ?: throw IllegalStateException("Not in ComponentActivity")
+    val activity = context as? ComponentActivity ?: throw IllegalStateException("Not in ComponentActivity")
     val repository = com.example.fieldsurveyandroid.data.SurveyRepository.getInstance(activity.applicationContext)
     val syncManager = com.example.fieldsurveyandroid.data.SyncManager.getInstance(activity.applicationContext)
     val factory = object : ViewModelProvider.Factory {
@@ -71,7 +59,7 @@ fun obtainViewModel(): SurveyViewModel {
 fun LookupScreen(
     onAssetFound: (String) -> Unit,
     onNavigateToHistory: () -> Unit
-) { 
+) {
     val viewModel = obtainViewModel()
     val barcodeInput by viewModel.barcodeInput.collectAsState()
     val lookupResult by viewModel.lookupResult.collectAsState()
@@ -83,7 +71,7 @@ fun LookupScreen(
                 actions = { 
                     IconButton(onClick = onNavigateToHistory) { 
                         Icon(Icons.Default.List, contentDescription = "Riwayat")
-                    } 
+                    }
                 }
             )
         }
@@ -120,7 +108,7 @@ fun LookupScreen(
                     modifier = Modifier.fillMaxWidth(),
                     elevation = 4.dp
                 ) { 
-                    Column(modifier = Modifier.padding(16.dp)) { 
+                    Column(modifier = Modifier.padding(16.dp)) {
                         Text(text = "Aset Ditemukan!", color = Color(0xFF388E3C), fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(text = "Nama: ${asset.namaAset}", fontWeight = FontWeight.SemiBold)
@@ -135,7 +123,7 @@ fun LookupScreen(
                         ) { 
                             Text("Mulai Survey")
                         }
-                    } 
+                    }
                 }
             } else if (barcodeInput.isNotEmpty()) {
                 Text(
@@ -190,18 +178,18 @@ fun SurveyFormScreen(
             TopAppBar(
                 title = { Text("Form Survey: ${asset.barcode}") },
                 navigationIcon = { 
-                    IconButton(onClick = { 
+                    IconButton(onClick = {
                         viewModel.resetForm()
                         onBack()
                     }) { 
                         Icon(Icons.Default.ArrowBack, contentDescription = "Kembali")
-                    } 
+                    }
                 }
             )
         }
     ) { 
         val paddingValues = PaddingValues(0.dp)
-        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) { 
+        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -212,10 +200,10 @@ fun SurveyFormScreen(
                     backgroundColor = MaterialTheme.colors.surface,
                     elevation = 2.dp
                 ) { 
-                    Column(modifier = Modifier.padding(12.dp)) { 
+                    Column(modifier = Modifier.padding(12.dp)) {
                         Text(text = asset.namaAset, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Text(text = "Tipe: ${asset.tipeAset} | Tag: ${asset.barcode}", style = MaterialTheme.typography.caption)
-                    } 
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -223,7 +211,7 @@ fun SurveyFormScreen(
                 Text(text = "Checklist Pemeriksaan", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Box(modifier = Modifier.weight(1f)) { 
+                Box(modifier = Modifier.weight(1f)) {
                     LazyColumn(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxSize()
@@ -267,7 +255,7 @@ fun SurveyFormScreen(
                             } 
                         }
 
-                        item { 
+                        item {
                             Spacer(modifier = Modifier.height(16.dp))
                             Divider()
                             Spacer(modifier = Modifier.height(16.dp))
@@ -280,10 +268,10 @@ fun SurveyFormScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) { 
-                                Column { 
+                                Column {
                                     Text(text = "Koordinat GPS:", fontWeight = FontWeight.SemiBold)
                                     Text(text = gpsCoordinates, style = MaterialTheme.typography.body2)
-                                    if (photoUri != null) { 
+                                    if (photoUri != null) {
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(text = "Foto Terlampir: $photoUri", color = Color(0xFF388E3C), style = MaterialTheme.typography.caption)
                                     } 
@@ -316,17 +304,17 @@ fun SurveyFormScreen(
                                 }
                             }
                             Spacer(modifier = Modifier.height(24.dp))
-                        } 
-                    } 
-                } 
+                        }
+                    }
+                }
             }
 
-            if (showPreview) { 
+            if (showPreview) {
                 AlertDialog(
                     onDismissRequest = { viewModel.setPreviewVisible(false) },
                     title = { Text("Preview Laporan") },
                     text = { 
-                        Column { 
+                        Column {
                             Text("Aset: ${asset.namaAset} (${asset.barcode})")
                             Text("Koordinat: $gpsCoordinates")
                             Text("Foto: ${photoUri ?: "Tidak ada"}")
@@ -336,7 +324,7 @@ fun SurveyFormScreen(
                                 val valAns = formAnswers[field.id] ?: "-"
                                 Text("${field.label}: $valAns")
                             }
-                        } 
+                        }
                     },
                     confirmButton = { 
                         Button(
@@ -371,81 +359,31 @@ fun CameraCaptureScreen(
     var locationString by remember { mutableStateOf("Mencari GPS...") }
     var latLon by remember { mutableStateOf<Pair<Double, Double>?>(null) }
 
-    LaunchedEffect(Unit) { 
+    LaunchedEffect(Unit) {
         val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        
-        fun updateLocation(loc: android.location.Location) { 
-            latLon = Pair(loc.latitude, loc.longitude)
-            locationString = String.format(Locale.US, "%.5f, %.5f", loc.latitude, loc.longitude)
-        }
-
-        try { 
-            val lastGps = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-            val lastNetwork = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-            val bestLast = if (lastGps != null && lastNetwork != null) {
-                if (lastGps.time > lastNetwork.time) lastGps else lastNetwork
-            } else {
-                lastGps ?: lastNetwork
-            }
-            if (bestLast != null) {
-                updateLocation(bestLast)
-            }
+        val loc = try {
+            locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                ?: locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
         } catch (e: SecurityException) {
-            // Ignore
+            null
         }
-
-        val listener = object : android.location.LocationListener { 
-            override fun onLocationChanged(location: android.location.Location) { 
-                updateLocation(location)
-            }
-            override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
-            override fun onProviderEnabled(provider: String) {}
-            override fun onProviderDisabled(provider: String) {}
-        }
-
-        try { 
-            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                locationManager.requestLocationUpdates(
-                    LocationManager.GPS_PROVIDER,
-                    1000L,
-                    1f,
-                    listener
-                )
-            }
-            if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                locationManager.requestLocationUpdates(
-                    LocationManager.NETWORK_PROVIDER,
-                    1000L,
-                    1f,
-                    listener
-                )
-            }
-        } catch (e: SecurityException) {
-            // Ignore
-        }
-
-        try { 
-            kotlinx.coroutines.awaitCancellation()
-        } finally { 
-            try { 
-                locationManager.removeUpdates(listener)
-            } catch (e: SecurityException) {
-                // Ignore
-            }
-        }
+        val lat = loc?.latitude ?: -6.2000
+        val lon = loc?.longitude ?: 106.8166
+        latLon = Pair(lat, lon)
+        locationString = String.format(Locale.US, "%.5f, %.5f", lat, lon)
     }
 
     val previewView = remember { PreviewView(context) }
     val cameraProviderFuture = remember { ProcessCameraProvider.getInstance(context) }
     val imageCapture = remember { ImageCapture.Builder().build() }
 
-    LaunchedEffect(cameraProviderFuture) { 
+    LaunchedEffect(cameraProviderFuture) {
         cameraProviderFuture.addListener({ 
             val cameraProvider = cameraProviderFuture.get()
             val preview = Preview.Builder().build()
             preview.setSurfaceProvider(previewView.surfaceProvider)
             val cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
-            try { 
+            try {
                 cameraProvider.unbindAll()
                 cameraProvider.bindToLifecycle(
                     lifecycleOwner,
@@ -459,7 +397,7 @@ fun CameraCaptureScreen(
         }, ContextCompat.getMainExecutor(context))
     }
 
-    Box(modifier = Modifier.fillMaxSize()) { 
+    Box(modifier = Modifier.fillMaxSize()) {
         AndroidView(
             factory = { previewView },
             modifier = Modifier.fillMaxSize()
@@ -499,10 +437,10 @@ fun CameraCaptureScreen(
                     } 
 
                     Button(
-                        onClick = { 
+                        onClick = {
                             val coords = latLon ?: Pair(-6.2000, 106.8166)
                             val photoFile = File(
-                                context.filesDir,
+                                context.cacheDir,
                                 "SURVEY_IMG_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())}.jpg"
                             )
                             val outputOptions = ImageCapture.OutputFileOptions.Builder(photoFile).build()
@@ -532,7 +470,7 @@ fun CameraCaptureScreen(
                 } 
             } 
         } 
-    } 
+    }
 }
 
 @Composable
@@ -651,7 +589,7 @@ fun HistoryScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             if (filteredDrafts.isEmpty()) { 
-                Box( 
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
@@ -671,7 +609,7 @@ fun HistoryScreen(
                                 .clickable { 
                                     if (!draft.isSynced) { 
                                         onEditDraft(draft.assetTag)
-                                    } 
+                                    }
                                 },
                             elevation = 2.dp
                         ) { 
@@ -721,7 +659,7 @@ fun HistoryScreen(
                         } 
                     } 
                 } 
-            } 
+            }
         } 
-    } 
+    }
 }

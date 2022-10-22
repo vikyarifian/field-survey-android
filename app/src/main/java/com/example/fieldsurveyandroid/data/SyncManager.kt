@@ -111,11 +111,13 @@ class SyncManager private constructor(private val context: Context) {
                 }
             } else {
                 // Unresolvable queue item where original draft record does not exist
-                repository.updateSyncQueue(item.copy(state = "FAILED"))
+                val nextRetry = item.retryCount + 1
+                val nextState = if (nextRetry >= 3) "FAILED" else "PENDING"
+                repository.updateSyncQueue(item.copy(state = nextState, retryCount = nextRetry))
             }
         }
 
-        if (completedDraftIds.isNotEmpty()) { 
+        if (completedDraftIds.isNotEmpty()) {
             _syncState.value = SyncState.Success(completedDraftIds)
         } else {
             _syncState.value = SyncState.Idle
