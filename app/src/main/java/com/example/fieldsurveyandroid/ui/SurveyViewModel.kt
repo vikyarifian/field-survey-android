@@ -11,6 +11,7 @@ import com.example.fieldsurveyandroid.domain.DynamicTemplate
 import com.example.fieldsurveyandroid.domain.SurveyDraft
 import com.example.fieldsurveyandroid.domain.SyncState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +22,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
@@ -116,6 +118,8 @@ class SurveyViewModel(
 
     val syncState: StateFlow<SyncState> = syncManager.syncState
 
+    private var searchJob: Job? = null
+
     init {
         loadDrafts()
         
@@ -130,7 +134,8 @@ class SurveyViewModel(
 
     fun onBarcodeInputChanged(newBarcode: String) { 
         _barcodeInput.value = newBarcode
-        viewModelScope.launch(Dispatchers.IO) {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch(Dispatchers.IO) { 
             val asset = repository.lookupAsset(newBarcode)
             _lookupResult.value = asset
         }
@@ -144,7 +149,7 @@ class SurveyViewModel(
                 val template = templates[asset.tipeAset] ?: genericTemplate
                 _currentTemplate.value = template
 
-                val existingDraft = repository.getAllDrafts().find { it.assetTag == assetTag && !it.isSynced }
+                val existingDraft = repository.getUnsyncedDraftByAssetTag(assetTag)
                 if (existingDraft != null) {
                     _currentDraftId.value = existingDraft.id
                     _gpsCoordinates.value = existingDraft.coordinates
@@ -287,11 +292,10 @@ class SurveyViewModel(
     }
 
     private fun isThisWeek(timestamp: Long): Boolean {
-        val zone = ZoneId.systemDefault()
-        val date = Instant.ofEpochMilli(timestamp).atZone(zone).toLocalDate()
-        val today = LocalDate.now(zone)
-        val diff = ChronoUnit.DAYS.between(date, today)
-        return diff in 0..6
+        val calToday = Calendar.getInstance()
+        val calDate = Calendar.getInstance().apply { timeInMillis = timestamp }
+        return calToday.get(Calendar.YEAR) == calDate.get(Calendar.YEAR) &&
+                calToday.get(Calendar.WEEK_OF_YEAR) == calDate.get(Calendar.WEEK_OF_YEAR)
     }
 
     private fun parseJsonToMap(json: String): Map<String, String> {
